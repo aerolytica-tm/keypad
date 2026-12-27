@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyPad</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>KeyPad</h1>
+  <label>Profile <select id="profile"></select></label>
+  <button id="new">New</button>
+  <button id="copy">Duplicate</button>
+  <button id="rename">Rename</button>
+  <button id="delete">Delete</button>
+  <span class="gap"></span>
+  <button id="import">Import</button>
+  <button id="export">Export</button>
+  <button id="read">Read from keypad</button>
+  <button id="write" class="primary">Write to keypad</button>
+  <input type="file" id="file" accept=".json" hidden>
+</header>
+<p id="status" role="status">Changes stay in this browser until you choose Write to keypad.</p>
+<main>
+  <section>
+    <div class="bar">
+      <div id="layers" class="seg" role="group" aria-label="Layer"></div>
+    </div>
+    <div id="pad"></div>
+    <div class="bar" id="light"></div>
+    <div class="bar"><button id="record">Record what the keypad does now</button></div>
+  </section>
+  <aside id="editor"></aside>
+</main>
+<script src="protocol.js"></script>
+<script src="device.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

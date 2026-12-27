@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KeyPad</AssemblyName>
+    <RootNamespace>KeyPadApp</RootNamespace>
+    <ApplicationIcon>keypad.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>1.0.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ui\**\*" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\protocol.js" LogicalName="protocol.js" />
+    <EmbeddedResource Include="..\device.js" LogicalName="device.js" />
+    <EmbeddedResource Include="keypad.ico" LogicalName="keypad.ico" />
+  </ItemGroup>
+</Project>

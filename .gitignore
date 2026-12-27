@@ -1,0 +1,23 @@
+# Personal: your own keypad's settings, firmware copies, logs and notes. Never commit these.
+/backups/
+/private/
+
+# Other people's code and programs. See firmware/README.md for where to get them.
+/vendor/
+/firmware/loader/
+
+# Built firmware contains JieLi's libraries and data from the original keypad.
+/build/
+/build-tmp/
+*.elf
+*.bin
+
+# Built program and working files
+/app/
+/design/
+bin/
+obj/
+__pycache__/
+*.log
+.vs/
+.vscode/

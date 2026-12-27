@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>KeyPad</title>
+<link rel="icon" href="keypad.ico">
+<style>
+body{margin:0;background:#eceff1}
+a{color:#16191d}a:hover{color:#000}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #1668c7;outline-offset:2px}
+.cap{transition:transform .08s,box-shadow .25s}
+.cap:active{transform:translateY(2px)}
+@media (prefers-reduced-motion: reduce){.cap{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="layout">
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; background: #eceff1; color: #16191d; font-family: Bahnschrift, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.4">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 28px; background: #ffffff">
+<div data-menu="1" style="position: relative">
+<button type="button" on:click="{{toggleMenu}}" aria-expanded="{{menuExpanded}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3; font-weight: 600; display: flex; align-items: center; gap: 10px">{{setupName}}<svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l5 5 5-5"></path></svg></button>
+<sc-if value="{{menuOpen}}">
+<div style="position: absolute; z-index: 5; top: 50px; left: 0; width: 280px; padding: 8px; background: #ffffff; border: 1px solid #98a2ab; border-radius: 10px; box-shadow: 0 12px 30px rgba(22,25,29,.22); display: flex; flex-direction: column">
+<sc-for list="{{setups}}" as="s"><button type="button" on:click="{{s.pick}}" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: {{s.bg}}; text-align: left; font-weight: {{s.weight}}">{{s.name}}</button></sc-for>
+<div style="height: 1px; margin: 8px 0; background: #d5dade"></div>
+<sc-for list="{{menuItems}}" as="m"><button type="button" on:click="{{m.run}}" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; text-align: left">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+<p role="status" style="margin: 0; display: flex; align-items: center; gap: 8px; color: #4b545d"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 5px; background: {{padDot}}"></span>{{padLabel}}</p>
+<div style="flex: 1 1 0; min-width: 0"></div>
+<button type="button" on:click="{{undo}}" disabled="{{noUndo}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3; opacity: {{undoOpacity}}">Undo</button>
+<button type="button" on:click="{{openReview}}" disabled="{{noChanges}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: {{saveBg}}; color: {{saveInk}}; font-weight: 600">{{saveLabel}}</button>
+</header>
+<sc-if value="{{notice}}"><div role="alert" style="display: flex; align-items: center; gap: 16px; padding: 10px 28px; background: {{noticeBg}}; color: #16191d"><span style="flex: 1; min-width: 0; overflow-wrap: anywhere">{{notice}}</span><button type="button" on:click="{{closeNotice}}" style="min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255,255,255,.75)">Close</button></div></sc-if>
+
+<main style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<section aria-label="Your keypad" style="flex: 1 1 672px; min-width: 0; box-sizing: border-box; padding: 20px 16px 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow-x: auto">
+<div role="group" aria-label="Layer" style="display: flex; gap: 4px; padding: 4px; background: #dbe0e4; border-radius: 12px">
+<sc-for list="{{layers}}" as="l"><button type="button" on:click="{{l.pick}}" aria-pressed="{{l.on}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: {{l.bg}}; font-weight: 600; display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 6px; background: {{l.dot}}; border: 1px solid #4b545d"></span>{{l.label}}</button></sc-for>
+</div>
+
+<sc-if value="{{is3d}}">
+<div ref="{{stageRef}}" on:pointerdown="{{dragStart}}" on:pointermove="{{dragMove}}" on:pointerup="{{dragEnd}}" on:pointercancel="{{dragEnd}}" style="position: relative; width: 100%; height: 530px; flex: none; touch-action: none; cursor: {{grab}}; user-select: none">
+<canvas ref="{{canvasRef}}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block"></canvas>
+<sc-for list="{{hot}}" as="h"><button type="button" on:click="{{h.pick}}" aria-pressed="{{h.on}}" aria-label="{{h.aria}}" title="{{h.tip}}" style="position: absolute; left: {{h.x}}px; top: {{h.y}}px; width: {{h.w}}px; height: {{h.h}}px; padding: 0; border: 0; border-radius: 12px; background: transparent"></button></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px">
+<button type="button" on:click="{{viewAngle}}" aria-pressed="{{angled}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #dbe0e4">Angled view</button>
+<button type="button" on:click="{{viewTop}}" aria-pressed="{{above}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #dbe0e4">From above</button>
+<button type="button" on:click="{{rotateLeft}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #dbe0e4">↺ Rotate left</button>
+<button type="button" on:click="{{rotateRight}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #dbe0e4">↻ Rotate right</button>
+<span role="status" style="flex-basis: 100%; text-align: center; color: #4b545d">{{turnNote}}</span>
+</div>
+</sc-if>
+<sc-if value="{{isFlat}}">
+<div style="position: relative; width: 640px; height: 712px; flex: none">
+<svg aria-hidden="true" width="640" height="712" viewBox="-16 0 640 712" style="position: absolute; inset: 0">
+<rect x="-9" y="150" width="12" height="42" rx="3" fill="#9aa1a7"></rect>
+<path d="M88 4H518A88 88 0 0 1 518 182H452Q376 182 376 258V654A50 50 0 0 1 326 704H50A50 50 0 0 1 0 654V92A88 88 0 0 1 88 4Z" fill="#17191c"></path>
+<path d="M88 9H518A83 83 0 0 1 518 177H452Q371 177 371 258V654A45 45 0 0 1 326 699H50A45 45 0 0 1 5 654V92A83 83 0 0 1 88 9Z" fill="none" stroke="#34393f" stroke-width="1.5"></path>
+</svg>
+<sc-for list="{{leds}}" as="d"><div aria-hidden="true" style="position: absolute; left: {{d.x}}px; top: 198px; width: 34px; display: flex; align-items: center; gap: 5px; color: #c9d0d5; font-size: 13px; line-height: 16px"><span style="width: 9px; height: 9px; border-radius: 2px; background: {{d.fill}}; box-shadow: {{d.glow}}"></span>{{d.label}}</div></sc-for>
+<sc-for list="{{dials}}" as="d">
+<button type="button" class="cap" on:click="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" style="position: absolute; left: {{d.x}}px; top: 14px; width: 164px; height: 168px; padding: 0; border: 0; background: transparent; color: #eef1f3; display: flex; flex-direction: column; align-items: center; gap: 7px">
+<svg aria-hidden="true" width="{{d.size}}" height="{{d.size}}" viewBox="0 0 88 88" style="flex: none"><circle cx="44" cy="44" r="42" fill="{{d.ring}}"></circle><circle cx="44" cy="44" r="37" fill="#aeb5bb"></circle><circle cx="44" cy="44" r="37" fill="none" stroke="#747c84" stroke-width="5" stroke-dasharray="2.4 3.4"></circle><circle cx="44" cy="44" r="29" fill="#d9dee1"></circle><path d="M44 19V33" stroke="#17191c" stroke-width="4" stroke-linecap="round"></path></svg>
+<span style="display: flex; flex-direction: column; font-stretch: 87.5%; font-weight: 500; font-size: 14px; line-height: 18px; text-align: center"><span>{{d.left}}</span><span>{{d.press}}</span><span>{{d.right}}</span></span>
+</button>
+</sc-for>
+<sc-for list="{{keys}}" as="k">
+<button type="button" class="cap" on:click="{{k.pick}}" aria-pressed="{{k.on}}" aria-label="{{k.aria}}" style="position: absolute; left: {{k.x}}px; top: {{k.y}}px; width: 102px; height: 98px; box-sizing: border-box; padding: 8px 9px; border: 2px solid {{k.edge}}; border-radius: 10px; background: #2b3036; color: #ffffff; box-shadow: {{k.glow}}; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; overflow: hidden">
+<span style="font-size: 13px; line-height: 16px; color: #b9c1c8">{{k.n}}</span>
+<span style="max-width: 100%; max-height: 57px; overflow: hidden; overflow-wrap: anywhere; font-stretch: 87.5%; font-weight: 600; font-size: 17px; line-height: 19px; color: {{k.ink}}">{{k.label}}</span>
+</button>
+</sc-for>
+
+</div>
+</sc-if>
+<div role="group" aria-label="{{lightTitle}}" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 20px; padding: 12px 16px; background: #ffffff; border-radius: 14px">
+<label style="display: flex; align-items: center; gap: 10px; font-weight: 600">{{lightTitle}}
+<select value="{{lightMode}}" on:change="{{setMode}}" style="min-height: 44px; padding: 0 10px; border: 1px solid #98a2ab; border-radius: 10px; background: #ffffff; font-weight: 400">
+<option value="">Leave as they are</option><option value="backlight">Always on</option><option value="press">Only the key I press</option><option value="shock">{{rippleA}}</option><option value="shock2">{{rippleB}}</option><option value="off">Off</option>
+</select></label>
+<sc-if value="{{lightOn}}">
+<div role="group" aria-label="Light colour" style="display: flex; gap: 0">
+<sc-for list="{{swatches}}" as="c"><button type="button" on:click="{{c.pick}}" aria-pressed="{{c.on}}" aria-label="{{c.name}}" title="{{c.name}}" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; box-sizing: border-box; border: 1px solid #6b747c; border-radius: 13px; background: {{c.hex}}; box-shadow: {{c.ring}}"></span></button></sc-for>
+</div>
+</sc-if>
+</div>
+</section>
+
+<section aria-label="Key settings" style="flex: 1 1 330px; min-width: 0; box-sizing: border-box; padding: 24px 24px 28px; background: #ffffff; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">{{title}}</h2>
+<span style="color: #4b545d">{{layerName}}</span>
+</div>
+
+<sc-if value="{{isDial}}">
+<div role="group" aria-label="Part of the dial" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #e6eaed; border-radius: 12px">
+<sc-for list="{{parts}}" as="p"><button type="button" on:click="{{p.pick}}" aria-pressed="{{p.on}}" style="min-height: 44px; border: 0; border-radius: 8px; background: {{p.bg}}; font-weight: 600">{{p.label}}</button></sc-for>
+</div>
+</sc-if>
+
+<div role="group" aria-label="What it does" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{types}}" as="t"><button type="button" on:click="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: 44px; padding: 0 16px; border: 1px solid {{t.edge}}; border-radius: 22px; background: {{t.bg}}; color: {{t.ink}}; font-weight: 500">{{t.label}}</button></sc-for>
+</div>
+
+<sc-if value="{{isText}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Text to type
+<textarea rows="4" value="{{text}}" on:change="{{setText}}" spellcheck="false" placeholder="For example, your email address" style="padding: 12px; border: 1px solid #98a2ab; border-radius: 8px; font-weight: 400; font-size: 18px; line-height: 26px; resize: vertical"></textarea></label>
+<div style="display: flex; align-items: center; gap: 12px"><div aria-hidden="true" style="flex: 1; height: 6px; border-radius: 3px; background: #dde2e6; overflow: hidden"><div style="width: {{fill}}%; height: 6px; background: {{fillColour}}"></div></div><span style="color: {{countInk}}">{{count}}</span></div>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="checkbox" checked="{{enter}}" on:change="{{setEnter}}" style="width: 22px; height: 22px; accent-color: #16191d">Press Enter afterwards</label>
+<sc-if value="{{textWrong}}"><p role="status" style="margin: 0; color: #b3261e">{{textWrong}}</p></sc-if>
+<label style="display: flex; align-items: center; gap: 10px">Keyboard set in Windows<select value="{{layout}}" on:change="{{setLayout}}" style="min-height: 44px; padding: 0 10px; border: 1px solid #98a2ab; border-radius: 8px; background: #ffffff"><option value="uk">UK</option><option value="us">US</option></select></label>
+<p style="margin: 0; color: #4b545d">Don't store passwords here. Anyone who presses the key can see them.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{isKeys}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<button type="button" on:click="{{listen}}" on:keydown="{{heard}}" on:blur="{{stopListening}}" style="min-height: 76px; padding: 12px; border: 2px dashed {{listenEdge}}; border-radius: 10px; background: {{listenBg}}; font-size: 18px; font-weight: 600">{{listenLabel}}</button>
+<sc-for list="{{steps}}" as="s">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; background: #f6f7f8; border-radius: 10px">
+<sc-for list="{{s.mods}}" as="m"><button type="button" on:click="{{m.flip}}" aria-pressed="{{m.on}}" style="min-height: 44px; min-width: 56px; padding: 0 10px; border: 1px solid #98a2ab; border-radius: 8px; background: {{m.bg}}; color: {{m.ink}}">{{m.label}}</button></sc-for>
+<select aria-label="Key" value="{{s.key}}" on:change="{{s.setKey}}" style="min-height: 44px; min-width: 96px; padding: 0 10px; border: 1px solid #98a2ab; border-radius: 8px; background: #ffffff"><sc-for list="{{keyNames}}" as="n"><option value="{{n.value}}">{{n.label}}</option></sc-for></select>
+<sc-if value="{{s.canRemove}}"><button type="button" on:click="{{s.remove}}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; text-decoration: underline">Remove</button></sc-if>
+</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+<button type="button" on:click="{{addStep}}" disabled="{{stepsFull}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3">Add another step</button>
+<sc-if value="{{manySteps}}"><label style="display: flex; align-items: center; gap: 10px">Pause between steps<select value="{{delay}}" on:change="{{setDelay}}" style="min-height: 44px; padding: 0 10px; border: 1px solid #98a2ab; border-radius: 8px; background: #ffffff"><sc-for list="{{delays}}" as="d"><option value="{{d.value}}">{{d.label}}</option></sc-for></select></label></sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isChoice}}">
+<div role="group" aria-label="Choose an action" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px">
+<sc-for list="{{choices}}" as="c"><button type="button" on:click="{{c.pick}}" aria-pressed="{{c.on}}" style="min-height: 52px; padding: 0 14px; border: 1px solid {{c.edge}}; border-radius: 8px; background: {{c.bg}}; color: {{c.ink}}; text-align: left; font-weight: 500">{{c.label}}</button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isOpen}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div role="group" aria-label="What to open" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #e6eaed; border-radius: 12px">
+<sc-for list="{{openKinds}}" as="o"><button type="button" on:click="{{o.pick}}" aria-pressed="{{o.on}}" style="min-height: 44px; border: 0; border-radius: 8px; background: {{o.bg}}; font-weight: 600">{{o.label}}</button></sc-for>
+</div>
+<sc-if value="{{openApp}}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Find an app
+<input type="text" value="{{appSearch}}" on:change="{{setAppSearch}}" spellcheck="false" placeholder="Type part of its name" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #98a2ab; border-radius: 8px; font-weight: 400"></label>
+<p role="status" style="margin: 0; color: #4b545d">{{appNote}}</p>
+<div role="group" aria-label="Choose an app" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px">
+<sc-for list="{{apps}}" as="c"><button type="button" on:click="{{c.pick}}" aria-pressed="{{c.on}}" style="min-height: 52px; padding: 0 14px; border: 1px solid {{c.edge}}; border-radius: 8px; background: {{c.bg}}; color: {{c.ink}}; text-align: left; font-weight: 500">{{c.label}}</button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{openPath}}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">{{pathLabel}}
+<input type="text" value="{{target}}" on:change="{{setTarget}}" spellcheck="false" placeholder="{{pathHint}}" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #98a2ab; border-radius: 8px; font-weight: 400"></label>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-if value="{{isFile}}"><button type="button" on:click="{{browseFile}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3">Choose a file</button><button type="button" on:click="{{browseFolder}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3">Choose a folder</button></sc-if>
+<button type="button" on:click="{{tryOpen}}" disabled="{{noTarget}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3; opacity: {{tryOpacity}}">Try it now</button>
+</div>
+<p style="margin: 0; color: #4b545d">This works while KeyPad is running on this PC. Closing the window leaves it running by the clock.</p>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="checkbox" checked="{{startup}}" on:change="{{setStartup}}" style="width: 22px; height: 22px; accent-color: #16191d">Start KeyPad with Windows</label>
+<sc-if value="{{openWrong}}"><p role="status" style="margin: 0; color: #b3261e">{{openWrong}}</p></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isOther}}"><p style="margin: 0; font-size: 18px; color: #4b545d">The keypad has something here that this program can’t show. It is left alone unless you choose something else above.</p></sc-if>
+
+<sc-if value="{{isNone}}"><p style="margin: 0; font-size: 18px; color: #4b545d">This does nothing yet. Choose what it should do above.</p></sc-if>
+
+<sc-if value="{{isSet}}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Label on the picture
+<input type="text" value="{{name}}" on:change="{{setName}}" maxlength="24" placeholder="{{autoName}}" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #98a2ab; border-radius: 8px; font-weight: 400"></label>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid #d5dade">
+<button type="button" on:click="{{copy}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3">Copy</button>
+<button type="button" on:click="{{paste}}" disabled="{{noPaste}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3; opacity: {{pasteOpacity}}">Paste here</button>
+<p role="status" style="margin: 0; align-self: center; color: #4b545d">{{message}}</p>
+</div>
+</section>
+</main>
+
+<sc-if value="{{reviewing}}">
+<div style="position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(22,25,29,.55)">
+<div role="dialog" aria-modal="true" aria-labelledby="review-title" style="width: 520px; max-width: 100%; max-height: 90vh; overflow: hidden; box-sizing: border-box; padding: 28px; background: #ffffff; border-radius: 14px; display: flex; flex-direction: column; gap: 18px">
+<h2 id="review-title" style="margin: 0; font-size: 24px; line-height: 30px">Save these changes to the keypad?</h2>
+<ul tabindex="0" aria-label="Changes" style="list-style: none; margin: 0; padding: 0; min-height: 80px; overflow: auto">
+<sc-for list="{{changes}}" as="c"><li style="padding: 12px 0; border-top: 1px solid #d5dade"><strong style="font-weight: 600">{{c.where}}</strong><br><span style="color: #4b545d; overflow-wrap: anywhere">Was {{c.was}}. Will be {{c.now}}.</span></li></sc-for>
+</ul>
+<p style="margin: 0; color: #4b545d">The program keeps a copy of what's on the keypad now, then reads the keys back to check them. Leave it plugged in while it saves.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px">
+<button type="button" on:click="{{closeReview}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #eef1f3">Keep editing</button>
+<button type="button" on:click="{{save}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #16191d; color: #ffffff; font-weight: 600">Save to keypad</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{asking}}">
+<div style="position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(22,25,29,.55)">
+<form role="dialog" aria-modal="true" aria-labelledby="ask-title" on:submit="{{askGo}}" style="width: 520px; max-width: 100%; max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 28px; background: #ffffff; border-radius: 14px; display: flex; flex-direction: column; gap: 18px">
+<h2 id="ask-title" style="margin: 0; font-size: 22px; font-weight: 700">{{askTitle}}</h2>
+<sc-if value="{{askText}}"><p style="margin: 0; color: #4b545d">{{askText}}</p></sc-if>
+<sc-if value="{{askHasName}}"><label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Name<input type="text" value="{{askName}}" on:change="{{setAskName}}" maxlength="60" data-focus="1" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #98a2ab; border-radius: 8px; font-weight: 400"></label></sc-if>
+<sc-if value="{{askHasList}}"><div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{askList}}" as="c"><button type="button" on:click="{{c.pick}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3; text-align: left">{{c.label}}</button></sc-for></div></sc-if>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px"><button type="button" on:click="{{askClose}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #eef1f3">Cancel</button><sc-if value="{{askButton}}"><button type="submit" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #16191d; color: #ffffff; font-weight: 600">{{askButton}}</button></sc-if></div>
+</form>
+</div>
+</sc-if>
+
+</div>
+</template>
+<script src="protocol.js"></script>
+<script src="device.js"></script>
+<script src="model.js"></script>
+<script src="view.js"></script>
+<script src="link.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
